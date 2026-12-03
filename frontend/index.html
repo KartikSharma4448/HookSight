@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HookSight — Full-Stack Phishing URL Detection &amp; Awareness System</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f4f4f2;
+      color: #111318;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-mono-code { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .panel { background: #ffffff; border: 1px solid #e4e4e7; border-radius: 12px; }
+    .nav-tab { color: #9ca3af; transition: color 0.15s ease, background-color 0.15s ease; }
+    .nav-tab:hover { color: #f3f4f6; background-color: rgba(255, 255, 255, 0.05); }
+    .nav-tab.active {
+      color: #ffffff;
+      background-color: rgba(20, 184, 166, 0.14);
+      box-shadow: inset 0 0 0 1px rgba(20, 184, 166, 0.35);
+    }
+    .anatomy-token { transition: transform 0.12s ease; }
+    .anatomy-token:hover { transform: translateY(-1px); }
+    .anatomy-token.active { box-shadow: 0 0 0 2px #14b8a6; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 rounded-lg border border-zinc-700 bg-[#0c0f14] px-4 py-2.5 text-xs font-medium text-zinc-100 shadow-2xl">
+    <span class="h-2 w-2 rounded-full bg-teal-400 shrink-0"></span>
+    <span id="toast-message">Notification</span>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-[#0c0f14] border-b border-zinc-800/90 text-white">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div class="flex h-16 items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-zinc-700/80 bg-[#0c0f14]">
+            <img src="/assets/logo.png" alt="HookSight Logo" class="h-full w-full object-cover" />
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="text-base sm:text-lg font-extrabold tracking-tight text-white">Hook<span class="text-teal-400">Sight</span></span>
+              <span class="hidden sm:inline-flex items-center rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 font-mono-code text-[10px] font-medium text-zinc-400">FULL-STACK v2.4</span>
+            </div>
+            <p class="text-[11px] text-zinc-400 truncate hidden md:block">Live DNS · TLS · RDAP · Threat Intel Workbench</p>
+          </div>
+        </div>
+
+        <nav class="hidden md:flex items-center gap-1 rounded-lg bg-[#141922] p-1 border border-zinc-800" aria-label="Main navigation">
+          <button type="button" data-tab="scanner" class="tab-btn nav-tab active inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-semibold">
+            <i data-lucide="crosshair" class="w-3.5 h-3.5"></i><span>URL Scanner</span>
+          </button>
+          <button type="button" data-tab="bulk" class="tab-btn nav-tab inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-semibold">
+            <i data-lucide="layers" class="w-3.5 h-3.5"></i><span>Bulk Inspector</span>
+          </button>
+          <button type="button" data-tab="quiz" class="tab-btn nav-tab inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-semibold">
+            <i data-lucide="shield-question" class="w-3.5 h-3.5"></i><span>Awareness Quiz</span>
+          </button>
+          <button type="button" data-tab="guide" class="tab-btn nav-tab inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-semibold">
+            <i data-lucide="book-open" class="w-3.5 h-3.5"></i><span>Threat Guide</span>
+          </button>
+        </nav>
+
+        <div class="flex items-center gap-3">
+          <span id="api-status-pill" class="hidden lg:inline-flex items-center gap-1.5 rounded-md border border-teal-500/25 bg-teal-500/10 px-2.5 py-1 font-mono-code text-[11px] text-teal-300">
+            <span class="h-1.5 w-1.5 rounded-full bg-teal-400"></span>
+            API ONLINE
+          </span>
+          <button type="button" id="mobile-menu-btn" class="md:hidden inline-flex items-center justify-center rounded-lg border border-zinc-700 bg-zinc-900 p-2 text-zinc-300" aria-label="Toggle menu">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <div id="mobile-menu" class="hidden md:hidden pb-3 pt-2 border-t border-zinc-800">
+        <div class="grid grid-cols-2 gap-1.5">
+          <button type="button" data-tab="scanner" class="tab-btn nav-tab active rounded-md px-3 py-2 text-xs font-semibold">URL Scanner</button>
+          <button type="button" data-tab="bulk" class="tab-btn nav-tab rounded-md px-3 py-2 text-xs font-semibold">Bulk Inspector</button>
+          <button type="button" data-tab="quiz" class="tab-btn nav-tab rounded-md px-3 py-2 text-xs font-semibold">Awareness Quiz</button>
+          <button type="button" data-tab="guide" class="tab-btn nav-tab rounded-md px-3 py-2 text-xs font-semibold">Threat Guide</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1">
+    <!-- ==================== VIEW 1: URL SCANNER ==================== -->
+    <section id="view-scanner" class="view-section">
+      <div class="bg-[#0c0f14] border-b border-zinc-800 text-white">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6">
+          <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 mb-3.5">
+            <div>
+              <p class="font-mono-code text-[11px] uppercase tracking-[0.14em] text-teal-400">Backend Threat Engine · FastAPI + SQLite</p>
+              <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white mt-0.5">Inspect any URL with live DNS, TLS, RDAP &amp; heuristic checks</h1>
+            </div>
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none rounded-md border border-zinc-700 bg-[#141922] px-3 py-1.5 text-xs text-zinc-300">
+              <input id="deep-scan-toggle" type="checkbox" checked class="accent-teal-500 h-3.5 w-3.5" />
+              <span class="font-mono-code text-[11px]">Deep Live Scan (DNS / TLS / RDAP)</span>
+            </label>
+          </div>
+
+          <form id="scan-form" class="flex flex-col sm:flex-row gap-2.5">
+            <div class="relative flex-1">
+              <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
+                <i data-lucide="terminal" class="w-4 h-4 text-teal-400"></i>
+              </div>
+              <input
+                id="url-input"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="Paste URL to inspect — e.g. http://accounts.google.com.security-check.xyz/signin"
+                class="font-mono-code w-full rounded-lg border border-zinc-700 bg-[#141922] pl-10 pr-10 py-3 text-xs sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-teal-400 focus:outline-none focus:ring-1 focus:ring-teal-400"
+              />
+              <button type="button" id="clear-url-btn" class="absolute inset-y-0 right-0 flex items-center pr-3 text-zinc-500 hover:text-zinc-200">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <button id="scan-submit-btn" type="submit" class="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-500 px-5 py-3 text-xs sm:text-sm font-bold text-zinc-950 hover:bg-teal-400 transition shrink-0">
+              <i data-lucide="scan-search" class="w-4 h-4"></i>
+              <span>Inspect URL</span>
+            </button>
+          </form>
+
+          <div class="mt-3.5 flex flex-wrap items-center gap-2">
+            <span class="font-mono-code text-[10px] uppercase tracking-wider text-zinc-500 mr-1">Samples:</span>
+            <button type="button" data-sample="https://www.github.com/login" class="sample-btn inline-flex items-center gap-1.5 rounded-md border border-zinc-800 bg-[#141922] px-2.5 py-1 text-[11px] font-medium text-zinc-300 hover:border-zinc-600 hover:text-white">
+              <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>GitHub (Safe)
+            </button>
+            <button type="button" data-sample="https://paypa1-secure-verify.com/account/update?session=8492" class="sample-btn inline-flex items-center gap-1.5 rounded-md border border-zinc-800 bg-[#141922] px-2.5 py-1 text-[11px] font-medium text-zinc-300 hover:border-zinc-600 hover:text-white">
+              <span class="h-1.5 w-1.5 rounded-full bg-rose-500"></span>PayPal Typosquat
+            </button>
+            <button type="button" data-sample="http://accounts.google.com.security-check.xyz/signin/v2?redirect=https://evil.top" class="sample-btn inline-flex items-center gap-1.5 rounded-md border border-zinc-800 bg-[#141922] px-2.5 py-1 text-[11px] font-medium text-zinc-300 hover:border-zinc-600 hover:text-white">
+              <span class="h-1.5 w-1.5 rounded-full bg-rose-500"></span>Subdomain Spoof
+            </button>
+            <button type="button" data-sample="http://192.168.1.45:8080/chase-bank@verify-now.tk/auth/login.php" class="sample-btn inline-flex items-center gap-1.5 rounded-md border border-zinc-800 bg-[#141922] px-2.5 py-1 text-[11px] font-medium text-zinc-300 hover:border-zinc-600 hover:text-white">
+              <span class="h-1.5 w-1.5 rounded-full bg-rose-500"></span>Raw IP + @ Trick
+            </button>
+            <button type="button" data-sample="https://xn--pple-43d.com/icloud/billing-confirm" class="sample-btn inline-flex items-center gap-1.5 rounded-md border border-zinc-800 bg-[#141922] px-2.5 py-1 text-[11px] font-medium text-zinc-300 hover:border-zinc-600 hover:text-white">
+              <span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span>Punycode IDN
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- Main Column -->
+          <div class="lg:col-span-8 space-y-5">
+            <div id="verdict-panel" class="panel overflow-hidden border-l-4 border-l-rose-600">
+              <div class="p-5 sm:p-6 border-b border-zinc-100 flex flex-wrap items-start justify-between gap-4">
+                <div class="space-y-1.5 min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <span id="verdict-badge" class="inline-flex items-center rounded border px-2 py-0.5 font-mono-code text-[11px] font-bold uppercase tracking-wider bg-rose-50 text-rose-700 border-rose-200">READY</span>
+                    <span id="verdict-flags-count" class="font-mono-code text-xs text-zinc-500">0 rules triggered</span>
+                  </div>
+                  <h2 id="verdict-title" class="text-lg sm:text-xl font-bold tracking-tight text-zinc-900">Ready to inspect</h2>
+                  <p id="verdict-summary" class="text-sm text-zinc-600 leading-relaxed">Submit any URL above to run server-side analysis.</p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button type="button" id="report-phish-btn" class="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition">
+                    <i data-lucide="flag" class="w-3.5 h-3.5"></i><span>Report Phish</span>
+                  </button>
+                  <button type="button" id="copy-report-btn" class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 transition">
+                    <i data-lucide="copy" class="w-3.5 h-3.5"></i><span>Copy</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-12 divide-y sm:divide-y-0 sm:divide-x divide-zinc-100">
+                <div class="sm:col-span-5 p-5 flex flex-col items-center justify-center">
+                  <div class="relative h-44 w-full max-w-[210px]">
+                    <canvas id="risk-gauge-chart"></canvas>
+                    <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pt-5">
+                      <span id="score-display" class="tabular-nums text-4xl font-extrabold text-zinc-900">0</span>
+                      <span class="font-mono-code text-[10px] font-semibold uppercase tracking-widest text-zinc-400 mt-0.5">RISK INDEX</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="sm:col-span-7 p-5 flex flex-col justify-center">
+                  <span class="font-mono-code text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-2">Threat Vector Contribution</span>
+                  <div class="relative h-44 w-full"><canvas id="category-bar-chart"></canvas></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- URL Structural Dissector -->
+            <div class="panel overflow-hidden">
+              <div class="px-5 py-3.5 border-b border-zinc-100 flex items-center justify-between bg-zinc-50/70">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="split" class="w-4 h-4 text-teal-600"></i>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-800">URL Structural Dissector</h3>
+                </div>
+                <span class="font-mono-code text-[11px] text-zinc-500">True host highlighted</span>
+              </div>
+              <div class="p-5 space-y-4">
+                <div id="anatomy-strip" class="flex flex-wrap items-center gap-1.5 rounded-lg bg-[#0c0f14] border border-zinc-800 p-4 font-mono-code text-xs sm:text-sm text-zinc-100 break-all"></div>
+                <div id="anatomy-legend" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs"></div>
+              </div>
+            </div>
+
+            <!-- Heuristic & Live Audit Ledger -->
+            <div class="panel overflow-hidden">
+              <div class="px-5 py-3.5 border-b border-zinc-200/80 flex flex-wrap items-center justify-between gap-3 bg-zinc-50/70">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="list-checks" class="w-4 h-4 text-teal-600"></i>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-800">Heuristic &amp; Live Audit</h3>
+                </div>
+                <div class="inline-flex items-center rounded-lg border border-zinc-200 bg-white p-0.5">
+                  <button type="button" data-rule-filter="all" class="rule-filter-btn rounded-md bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-white">All</button>
+                  <button type="button" data-rule-filter="flagged" class="rule-filter-btn rounded-md px-2.5 py-1 text-[11px] font-semibold text-zinc-600">Flagged</button>
+                  <button type="button" data-rule-filter="pass" class="rule-filter-btn rounded-md px-2.5 py-1 text-[11px] font-semibold text-zinc-600">Passed</button>
+                </div>
+              </div>
+              <div id="heuristics-list" class="divide-y divide-zinc-100"></div>
+            </div>
+          </div>
+
+          <!-- Right Sidebar -->
+          <div class="lg:col-span-4 space-y-5">
+            <!-- Live Server Intelligence Panel -->
+            <div class="panel overflow-hidden">
+              <div class="px-5 py-3.5 border-b border-zinc-100 bg-zinc-50/70 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="radar" class="w-4 h-4 text-teal-600"></i>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-800">Live Server Intelligence</h3>
+                </div>
+                <span class="font-mono-code text-[10px] text-teal-700 font-semibold">BACKEND</span>
+              </div>
+              <div id="live-intel-panel" class="divide-y divide-zinc-100 text-xs">
+                <p class="p-5 text-zinc-400">Run a Deep Live Scan to inspect DNS, TLS certificate, RDAP domain age, and threat feeds.</p>
+              </div>
+            </div>
+
+            <!-- Telemetry -->
+            <div class="panel overflow-hidden">
+              <div class="px-5 py-3.5 border-b border-zinc-100 bg-zinc-50/70">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-800">Lexical Telemetry</h3>
+              </div>
+              <dl id="telemetry-list" class="grid grid-cols-2 divide-x divide-y divide-zinc-100 text-sm"></dl>
+            </div>
+
+            <!-- Persistent SQLite History -->
+            <div class="panel overflow-hidden">
+              <div class="px-5 py-3.5 border-b border-zinc-100 bg-zinc-50/70 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="database" class="w-4 h-4 text-zinc-500"></i>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-800">Saved DB History</h3>
+                </div>
+                <button type="button" id="clear-history-btn" class="font-mono-code text-[11px] font-medium text-zinc-400 hover:text-rose-600">CLEAR</button>
+              </div>
+              <div id="history-list" class="divide-y divide-zinc-100 max-h-80 overflow-y-auto"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: BULK INSPECTOR ==================== -->
+    <section id="view-bulk" class="view-section hidden">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+        <div class="panel overflow-hidden">
+          <div class="px-5 py-4 border-b border-zinc-100 flex flex-wrap items-center justify-between gap-3 bg-zinc-50/70">
+            <div>
+              <h2 class="text-base font-bold text-zinc-900">Bulk URL Triage Inspector</h2>
+              <p class="text-xs text-zinc-500">Batch-scan up to 100 URLs via the FastAPI backend and export CSV reports.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" id="bulk-load-sample-btn" class="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50">Load Sample Batch</button>
+              <button type="button" id="bulk-export-btn" class="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-40" disabled>Export CSV</button>
+            </div>
+          </div>
+          <div class="p-5">
+            <textarea id="bulk-textarea" rows="5" spellcheck="false" class="font-mono-code w-full rounded-lg border border-zinc-300 bg-zinc-50 p-3.5 text-xs sm:text-sm text-zinc-900 focus:border-teal-600 focus:bg-white focus:outline-none"></textarea>
+            <div class="mt-3">
+              <button type="button" id="bulk-scan-btn" class="inline-flex items-center gap-2 rounded-lg bg-[#0c0f14] px-5 py-2.5 text-xs font-bold text-white hover:bg-zinc-800">
+                <i data-lucide="play" class="w-3.5 h-3.5 text-teal-400"></i><span>Scan Batch via API</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-zinc-100">
+          <div class="p-4"><p class="font-mono-code text-[10px] uppercase text-zinc-400">Total</p><p id="bulk-kpi-total" class="mt-1 tabular-nums text-2xl font-extrabold text-zinc-900">0</p></div>
+          <div class="p-4"><p class="font-mono-code text-[10px] uppercase text-rose-600">High Risk</p><p id="bulk-kpi-high" class="mt-1 tabular-nums text-2xl font-extrabold text-rose-600">0</p></div>
+          <div class="p-4"><p class="font-mono-code text-[10px] uppercase text-amber-600">Suspicious</p><p id="bulk-kpi-suspicious" class="mt-1 tabular-nums text-2xl font-extrabold text-amber-600">0</p></div>
+          <div class="p-4"><p class="font-mono-code text-[10px] uppercase text-teal-600">Safe</p><p id="bulk-kpi-safe" class="mt-1 tabular-nums text-2xl font-extrabold text-teal-600">0</p></div>
+        </div>
+
+        <div class="panel overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-zinc-50 font-mono-code text-[11px] uppercase tracking-wider text-zinc-500 border-b border-zinc-200">
+                <tr>
+                  <th class="px-5 py-3">URL</th>
+                  <th class="px-4 py-3">Destination Host</th>
+                  <th class="px-4 py-3">Score</th>
+                  <th class="px-4 py-3">Verdict</th>
+                  <th class="px-4 py-3">Primary Indicator</th>
+                  <th class="px-5 py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="bulk-table-body" class="divide-y divide-zinc-100 text-xs sm:text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: AWARENESS QUIZ ==================== -->
+    <section id="view-quiz" class="view-section hidden">
+      <div class="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+        <div class="panel p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p class="font-mono-code text-[11px] uppercase tracking-widest text-teal-600 font-semibold">Interactive Drill · Saved to SQLite</p>
+            <h2 class="text-lg font-bold text-zinc-900 mt-0.5">Spot the Hook — Phishing Recognition Quiz</h2>
+          </div>
+          <div class="flex items-center gap-4">
+            <div class="text-right"><p class="font-mono-code text-[10px] uppercase text-zinc-400">Score</p><p id="quiz-score-stat" class="tabular-nums text-lg font-extrabold">0 / 6</p></div>
+            <div class="text-right"><p class="font-mono-code text-[10px] uppercase text-zinc-400">Streak</p><p id="quiz-streak-stat" class="tabular-nums text-lg font-extrabold text-teal-600">0</p></div>
+            <button type="button" id="quiz-restart-btn" class="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-700">Restart</button>
+          </div>
+        </div>
+
+        <div id="quiz-card" class="panel p-6 space-y-5">
+          <div class="rounded-lg border border-zinc-200 bg-zinc-50 p-4">
+            <p class="text-xs text-zinc-500 mb-1"><strong>From:</strong> <span id="quiz-sender" class="font-mono-code text-zinc-800"></span></p>
+            <p id="quiz-subject" class="text-sm font-bold text-zinc-900 mb-1"></p>
+            <p id="quiz-message" class="text-sm text-zinc-600"></p>
+          </div>
+          <div class="rounded-lg bg-[#0c0f14] border border-zinc-800 px-4 py-3 font-mono-code text-xs sm:text-sm text-zinc-100 break-all" id="quiz-url"></div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button type="button" id="quiz-btn-safe" class="rounded-lg border border-zinc-300 bg-white px-5 py-3.5 text-sm font-bold hover:border-teal-600 hover:bg-teal-50/40">Legitimate / Safe</button>
+            <button type="button" id="quiz-btn-phish" class="rounded-lg border border-zinc-300 bg-white px-5 py-3.5 text-sm font-bold hover:border-rose-600 hover:bg-rose-50/40">Phishing / Malicious</button>
+          </div>
+          <div id="quiz-feedback" class="hidden rounded-lg border p-4 space-y-2">
+            <h4 id="quiz-feedback-title" class="text-sm font-bold"></h4>
+            <p id="quiz-feedback-body" class="text-xs sm:text-sm"></p>
+            <button type="button" id="quiz-next-btn" class="rounded-lg bg-[#0c0f14] px-4 py-2 text-xs font-semibold text-white">Next Challenge</button>
+          </div>
+        </div>
+
+        <div id="quiz-summary" class="hidden panel p-8 text-center space-y-3">
+          <h3 class="text-xl font-extrabold text-zinc-900">Drill Completed &amp; Recorded</h3>
+          <p id="quiz-final-desc" class="text-sm text-zinc-600"></p>
+          <button type="button" id="quiz-play-again-btn" class="rounded-lg bg-[#0c0f14] px-5 py-2.5 text-xs font-bold text-white">Retake Drill</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: THREAT GUIDE ==================== -->
+    <section id="view-guide" class="view-section hidden">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        <div class="panel p-6">
+          <h2 class="text-base font-bold text-zinc-900 mb-1">Interactive URL Anatomy Lab</h2>
+          <p class="text-xs text-zinc-500 mb-4">Click any segment to understand how attackers construct deceptive URLs.</p>
+          <div class="rounded-lg bg-[#0c0f14] border border-zinc-800 p-4 font-mono-code text-xs sm:text-sm flex flex-wrap items-center gap-1.5">
+            <button type="button" data-part="protocol" class="guide-part-btn anatomy-token active rounded bg-amber-500/15 border border-amber-400/40 px-2 py-0.5 text-amber-300">http://</button>
+            <button type="button" data-part="subdomain" class="guide-part-btn anatomy-token rounded bg-rose-500/15 border border-rose-400/40 px-2 py-0.5 text-rose-300">account-verify.paypal.com.</button>
+            <button type="button" data-part="domain" class="guide-part-btn anatomy-token rounded bg-teal-500/20 border border-teal-400 px-2 py-0.5 text-white font-bold">login-check</button>
+            <button type="button" data-part="tld" class="guide-part-btn anatomy-token rounded bg-purple-500/15 border border-purple-400/40 px-2 py-0.5 text-purple-300">.xyz</button>
+            <button type="button" data-part="path" class="guide-part-btn anatomy-token rounded bg-zinc-700/60 border border-zinc-500/50 px-2 py-0.5 text-zinc-200">/secure/update</button>
+          </div>
+          <div id="guide-part-detail" class="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4 text-xs sm:text-sm text-zinc-700"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const QUIZ_QUESTIONS = [
+      { sender: 'security-alerts@paypa1-support.com', subject: 'PayPal Account Limited', message: 'Confirm your billing info within 24 hours to avoid suspension.', url: 'https://paypa1-secure-verify.com/account/update?session=8492', isPhishing: true, explanation: 'Typosquatting: "paypa1" replaces "l" with "1" and adds hyphenated trust words.' },
+      { sender: 'noreply@github.com', subject: '[GitHub] New SSH Key Added', message: 'Review your security settings if you did not add this key.', url: 'https://github.com/settings/keys', isPhishing: false, explanation: 'Legitimate: official github.com domain over HTTPS.' },
+      { sender: 'no-reply@google-security-check.xyz', subject: 'Critical Google Account Alert', message: 'Unrecognized sign-in attempt detected.', url: 'http://accounts.google.com.security-check.xyz/signin/v2', isPhishing: true, explanation: 'Subdomain spoofing: actual destination is security-check.xyz over HTTP.' },
+      { sender: 'billing@apple-icloud-notice.com', subject: 'iCloud+ Payment Declined', message: 'Update your card to prevent photo deletion.', url: 'https://xn--pple-43d.com/icloud/billing-confirm', isPhishing: true, explanation: 'Punycode (xn--) homograph attack mimicking apple.com.' },
+      { sender: 'newsletter@mozilla.org', subject: 'MDN Security Guide Update', message: 'Read the latest web security reference.', url: 'https://developer.mozilla.org/en-US/docs/Web/Security', isPhishing: false, explanation: 'Legitimate: official mozilla.org domain with developer subdomain.' },
+      { sender: 'alerts@chase-verify.tk', subject: 'Wire Transfer Pending ($2,450)', message: 'Click immediately to cancel this transfer.', url: 'http://chase.com@192.168.1.45:8080/cancel/login.php', isPhishing: true, explanation: '"@" authority trick redirects your browser to raw IP 192.168.1.45:8080.' }
+    ];
+
+    const GUIDE_PARTS = {
+      protocol: 'http:// transmits data unencrypted. Login pages without HTTPS are an immediate red flag.',
+      subdomain: 'account-verify.paypal.com. is only a subdomain controlled by whoever owns login-check.xyz.',
+      domain: 'login-check is the real registrable domain controlling the destination server.',
+      tld: '.xyz is a low-cost TLD frequently abused in short-lived phishing kits.',
+      path: '/secure/update uses urgent trust keywords to lower suspicion.'
+    };
+
+    const SAMPLE_BULK = [
+      'https://www.github.com/login',
+      'https://paypa1-secure-verify.com/account/update?session=8492',
+      'http://accounts.google.com.security-check.xyz/signin/v2',
+      'https://xn--pple-43d.com/icloud/billing-confirm',
+      'https://bit.ly/3xUrgentVerify'
+    ].join('\n');
+
+    const state = { currentResult: null, ruleFilter: 'all', bulkResults: [], quizIndex: 0, quizScore: 0, quizStreak: 0, quizBestStreak: 0, quizAnswered: false };
+    let gaugeChart = null, barChart = null, toastTimer = null;
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = msg;
+      el.classList.remove('hidden'); el.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.classList.add('hidden'); el.classList.remove('flex'); }, 2800);
+    }
+
+    function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+    function switchTab(name) {
+      document.querySelectorAll('.view-section').forEach(s => s.classList.add('hidden'));
+      document.getElementById('view-' + name).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+      document.getElementById('mobile-menu').classList.add('hidden');
+    }
+
+    async function runScan(rawUrl) {
+      const url = (rawUrl || '').trim();
+      if (!url) return showToast('Enter a URL to inspect');
+      document.getElementById('url-input').value = url;
+      const btn = document.getElementById('scan-submit-btn');
+      btn.disabled = true;
+      btn.querySelector('span').textContent = 'Scanning...';
+      try {
+        const deep = document.getElementById('deep-scan-toggle').checked;
+        const resp = await fetch('/api/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url, deep_scan: deep })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || 'Scan failed');
+        state.currentResult = data;
+        renderResult();
+        loadHistory();
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.querySelector('span').textContent = 'Inspect URL';
+      }
+    }
+
+    function renderResult() {
+      const r = state.currentResult;
+      if (!r) return;
+      const isHigh = r.verdict === 'HIGH', isSusp = r.verdict === 'SUSPICIOUS';
+      const color = isHigh ? '#e11d48' : isSusp ? '#d97706' : '#0d9488';
+      document.getElementById('verdict-panel').className = 'panel overflow-hidden border-l-4 ' + (isHigh ? 'border-l-rose-600' : isSusp ? 'border-l-amber-500' : 'border-l-teal-600');
+      const badge = document.getElementById('verdict-badge');
+      badge.textContent = isHigh ? 'HIGH RISK · PHISHING' : isSusp ? 'SUSPICIOUS' : 'LOW RISK · SAFE';
+      badge.className = 'inline-flex items-center rounded border px-2 py-0.5 font-mono-code text-[11px] font-bold uppercase ' + (isHigh ? 'bg-rose-50 text-rose-700 border-rose-200' : isSusp ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-teal-50 text-teal-800 border-teal-200');
+      document.getElementById('verdict-flags-count').textContent = `${r.flaggedRules.length} of ${r.rules.length} checks flagged`;
+      document.getElementById('verdict-title').textContent = isHigh ? 'Strong Phishing Indicators Detected' : isSusp ? 'Suspicious Characteristics Found' : 'No Major Phishing Indicators Found';
+      document.getElementById('verdict-summary').textContent = `Actual destination host: ${r.hostParts.registrable}`;
+      document.getElementById('score-display').textContent = r.score;
+      document.getElementById('score-display').style.color = color;
+
+      // Charts
+      if (gaugeChart) gaugeChart.destroy();
+      gaugeChart = new Chart(document.getElementById('risk-gauge-chart'), {
+        type: 'doughnut',
+        data: { datasets: [{ data: [r.score, Math.max(0, 100 - r.score)], backgroundColor: [color, '#e4e4e7'], borderWidth: 0 }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '78%', rotation: -120, circumference: 240, plugins: { legend: { display: false }, tooltip: { enabled: false } } }
+      });
+
+      const cats = Object.keys(r.categories);
+      const vals = cats.map(k => Math.min(50, r.categories[k]));
+      if (barChart) barChart.destroy();
+      barChart = new Chart(document.getElementById('category-bar-chart'), {
+        type: 'bar',
+        data: { labels: cats, datasets: [{ data: vals, backgroundColor: vals.map(v => v >= 20 ? '#e11d48' : v >= 10 ? '#d97706' : '#0d9488'), borderRadius: 4, barThickness: 14 }] },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, scales: { x: { beginAtZero: true, max: 50 }, y: { grid: { display: false } } }, plugins: { legend: { display: false } } }
+      });
+
+      // Anatomy
+      const tokens = [{ l: 'Protocol', v: r.protocol + '://' }];
+      if (r.hostParts.subdomain) tokens.push({ l: 'Subdomain', v: r.hostParts.subdomain + '.' });
+      tokens.push({ l: 'True Destination Host', v: r.hostParts.registrable, host: true });
+      if (r.pathname && r.pathname !== '/') tokens.push({ l: 'Path', v: r.pathname });
+      if (r.search) tokens.push({ l: 'Query', v: r.search });
+      document.getElementById('anatomy-strip').innerHTML = tokens.map(t => `<span class="rounded border px-2 py-0.5 ${t.host ? 'bg-teal-500/25 border-teal-400 text-white font-bold' : 'bg-zinc-800 border-zinc-700 text-zinc-200'}">${esc(t.v)}</span>`).join('');
+      document.getElementById('anatomy-legend').innerHTML = tokens.map(t => `<div class="rounded-lg border ${t.host ? 'border-teal-300 bg-teal-50/60' : 'border-zinc-200 bg-zinc-50'} px-3 py-2"><span class="block font-mono-code text-[10px] uppercase text-zinc-400">${esc(t.l)}</span><span class="font-mono-code text-xs font-semibold text-zinc-900 break-all">${esc(t.v)}</span></div>`).join('');
+
+      // Live Server Intel
+      const liveEl = document.getElementById('live-intel-panel');
+      if (!r.liveIntel) {
+        liveEl.innerHTML = '<p class="p-5 text-zinc-400">Deep Live Scan was disabled for this inspection.</p>';
+      } else {
+        const dns = r.liveIntel.network.dns || {};
+        const tls = r.liveIntel.network.tls;
+        const http = r.liveIntel.network.http || {};
+        const rdap = r.liveIntel.threat_intel.rdap || {};
+        const gsb = r.liveIntel.threat_intel.google_safe_browsing || {};
+        const vt = r.liveIntel.threat_intel.virustotal || {};
+        liveEl.innerHTML = `
+          <div class="p-4 flex justify-between gap-2"><span class="text-zinc-500">DNS Resolution</span><span class="font-mono-code font-semibold text-right">${dns.resolved ? esc(dns.ips.join(', ')) : 'Unresolved'}</span></div>
+          <div class="p-4 flex justify-between gap-2"><span class="text-zinc-500">TLS Certificate</span><span class="font-mono-code font-semibold text-right">${tls ? (tls.valid ? esc(tls.issuer) + ' (' + tls.days_remaining + 'd)' : 'Invalid / Failed') : 'N/A (HTTP)'}</span></div>
+          <div class="p-4 flex justify-between gap-2"><span class="text-zinc-500">RDAP Domain Age</span><span class="font-mono-code font-semibold text-right">${rdap.available ? rdap.age_days + ' days (' + esc(rdap.created_at) + ')' : 'Unavailable'}</span></div>
+          <div class="p-4 flex justify-between gap-2"><span class="text-zinc-500">HTTP Redirects</span><span class="font-mono-code font-semibold text-right">${http.reachable ? http.status_code + ' · ' + http.redirect_count + ' hop(s)' : 'Not fetched'}</span></div>
+          <div class="p-4 flex justify-between gap-2"><span class="text-zinc-500">Safe Browsing</span><span class="font-mono-code font-semibold text-right">${gsb.configured ? (gsb.flagged ? 'FLAGGED' : 'Clean') : 'Key not set'}</span></div>
+          <div class="p-4 flex justify-between gap-2"><span class="text-zinc-500">VirusTotal</span><span class="font-mono-code font-semibold text-right">${vt.configured ? (vt.flagged ? vt.malicious + ' malicious' : 'Clean') : 'Key not set'}</span></div>`;
+      }
+
+      // Telemetry
+      document.getElementById('telemetry-list').innerHTML = `
+        <div class="p-4"><dt class="font-mono-code text-[10px] uppercase text-zinc-400">Length</dt><dd class="font-bold">${r.length} chars</dd></div>
+        <div class="p-4"><dt class="font-mono-code text-[10px] uppercase text-zinc-400">Entropy</dt><dd class="font-bold">${r.entropy} bits</dd></div>
+        <div class="p-4"><dt class="font-mono-code text-[10px] uppercase text-zinc-400">Subdomains</dt><dd class="font-bold">${r.hostParts.subdomain ? r.hostParts.subdomain.split('.').length : 0}</dd></div>
+        <div class="p-4"><dt class="font-mono-code text-[10px] uppercase text-zinc-400">TLD</dt><dd class="font-mono-code font-bold">.${esc(r.hostParts.tld || 'none')}</dd></div>`;
+
+      renderRules();
+      lucide.createIcons();
+    }
+
+    function renderRules() {
+      const r = state.currentResult;
+      if (!r) return;
+      let list = r.rules.slice();
+      if (state.ruleFilter === 'flagged') list = list.filter(x => x.status !== 'pass');
+      else if (state.ruleFilter === 'pass') list = list.filter(x => x.status === 'pass');
+      const order = { fail: 0, warn: 1, pass: 2 };
+      list.sort((a, b) => order[a.status] - order[b.status] || b.points - a.points);
+      document.getElementById('heuristics-list').innerHTML = list.map(item => `
+        <div class="px-5 py-3.5 flex items-start gap-3">
+          <span class="mt-1.5 h-2 w-2 rounded-full shrink-0 ${item.status === 'fail' ? 'bg-rose-600' : item.status === 'warn' ? 'bg-amber-500' : 'bg-teal-500'}"></span>
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-sm font-semibold text-zinc-900">${esc(item.name)}</span>
+              <span class="font-mono-code rounded border px-1.5 py-0.5 text-[11px] font-bold ${item.status === 'fail' ? 'bg-rose-50 text-rose-700 border-rose-200' : item.status === 'warn' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-zinc-100 text-zinc-600 border-zinc-200'}">${item.points > 0 ? '+' + item.points : 'PASS'}</span>
+            </div>
+            <p class="mt-1 text-xs text-zinc-600">${esc(item.detail)}</p>
+          </div>
+        </div>`).join('');
+    }
+
+    async function loadHistory() {
+      try {
+        const resp = await fetch('/api/history?limit=15');
+        const data = await resp.json();
+        const items = data.items || [];
+        const el = document.getElementById('history-list');
+        if (!items.length) { el.innerHTML = '<p class="text-xs text-zinc-400 py-6 text-center">No inspections saved yet.</p>'; return; }
+        el.innerHTML = items.map(it => `
+          <button type="button" data-url="${esc(it.url)}" class="hist-btn w-full text-left flex items-center justify-between gap-2 px-5 py-3 hover:bg-zinc-50">
+            <div class="min-w-0 flex-1">
+              <p class="font-mono-code text-xs font-semibold text-zinc-900 truncate">${esc(it.registrable_domain)}</p>
+              <p class="text-[11px] text-zinc-400 truncate">${esc(it.url)}</p>
+            </div>
+            <span class="font-mono-code rounded border px-1.5 py-0.5 text-[11px] font-bold">${it.score}</span>
+          </button>`).join('');
+        el.querySelectorAll('.hist-btn').forEach(b => b.addEventListener('click', () => runScan(b.dataset.url)));
+      } catch (e) { /* ignore */ }
+    }
+
+    async function runBulk() {
+      const urls = document.getElementById('bulk-textarea').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      if (!urls.length) return showToast('Paste at least one URL');
+      const resp = await fetch('/api/scan/bulk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ urls, deep_scan: false }) });
+      const data = await resp.json();
+      state.bulkResults = data.results || [];
+      document.getElementById('bulk-export-btn').disabled = !state.bulkResults.length;
+      document.getElementById('bulk-kpi-total').textContent = data.summary.total;
+      document.getElementById('bulk-kpi-high').textContent = data.summary.high;
+      document.getElementById('bulk-kpi-suspicious').textContent = data.summary.suspicious;
+      document.getElementById('bulk-kpi-safe').textContent = data.summary.safe;
+      document.getElementById('bulk-table-body').innerHTML = state.bulkResults.map(r => `
+        <tr>
+          <td class="px-5 py-3 font-mono-code text-xs max-w-[260px] truncate">${esc(r.raw)}</td>
+          <td class="px-4 py-3 font-mono-code text-xs font-semibold">${esc(r.hostParts.registrable)}</td>
+          <td class="px-4 py-3 font-mono-code font-bold">${r.score}</td>
+          <td class="px-4 py-3 font-mono-code text-xs font-bold">${r.verdict}</td>
+          <td class="px-4 py-3 text-xs text-zinc-600">${esc(r.flaggedRules[0] ? r.flaggedRules[0].name : 'None')}</td>
+          <td class="px-5 py-3 text-right"><button type="button" data-url="${esc(r.raw)}" class="bulk-open rounded border border-zinc-200 px-2.5 py-1 text-xs font-semibold">Inspect</button></td>
+        </tr>`).join('');
+      document.querySelectorAll('.bulk-open').forEach(b => b.addEventListener('click', () => { switchTab('scanner'); runScan(b.dataset.url); }));
+      loadHistory();
+    }
+
+    function renderQuiz() {
+      const total = QUIZ_QUESTIONS.length;
+      document.getElementById('quiz-score-stat').textContent = `${state.quizScore} / ${total}`;
+      document.getElementById('quiz-streak-stat').textContent = state.quizStreak;
+      if (state.quizIndex >= total) {
+        document.getElementById('quiz-card').classList.add('hidden');
+        document.getElementById('quiz-summary').classList.remove('hidden');
+        document.getElementById('quiz-final-desc').textContent = `You scored ${state.quizScore}/${total} (Best streak: ${state.quizBestStreak}).`;
+        fetch('/api/quiz/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ score: state.quizScore, total, best_streak: state.quizBestStreak }) }).catch(() => {});
+        return;
+      }
+      document.getElementById('quiz-card').classList.remove('hidden');
+      document.getElementById('quiz-summary').classList.add('hidden');
+      const q = QUIZ_QUESTIONS[state.quizIndex];
+      document.getElementById('quiz-sender').textContent = q.sender;
+      document.getElementById('quiz-subject').textContent = q.subject;
+      document.getElementById('quiz-message').textContent = q.message;
+      document.getElementById('quiz-url').textContent = q.url;
+      document.getElementById('quiz-feedback').classList.add('hidden');
+      state.quizAnswered = false;
+    }
+
+    function answerQuiz(pickedPhish) {
+      if (state.quizAnswered) return;
+      state.quizAnswered = true;
+      const q = QUIZ_QUESTIONS[state.quizIndex];
+      const ok = pickedPhish === q.isPhishing;
+      if (ok) { state.quizScore++; state.quizStreak++; state.quizBestStreak = Math.max(state.quizBestStreak, state.quizStreak); }
+      else state.quizStreak = 0;
+      const fb = document.getElementById('quiz-feedback');
+      fb.className = 'rounded-lg border p-4 space-y-2 ' + (ok ? 'bg-teal-50 border-teal-200' : 'bg-rose-50 border-rose-200');
+      document.getElementById('quiz-feedback-title').textContent = ok ? 'Correct!' : 'Incorrect';
+      document.getElementById('quiz-feedback-body').textContent = q.explanation;
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+      document.getElementById('mobile-menu-btn').addEventListener('click', () => document.getElementById('mobile-menu').classList.toggle('hidden'));
+      document.getElementById('scan-form').addEventListener('submit', e => { e.preventDefault(); runScan(document.getElementById('url-input').value); });
+      document.getElementById('clear-url-btn').addEventListener('click', () => { document.getElementById('url-input').value = ''; });
+      document.querySelectorAll('.sample-btn').forEach(b => b.addEventListener('click', () => runScan(b.dataset.sample)));
+      document.querySelectorAll('.rule-filter-btn').forEach(b => b.addEventListener('click', () => {
+        state.ruleFilter = b.dataset.ruleFilter;
+        document.querySelectorAll('.rule-filter-btn').forEach(x => x.className = 'rule-filter-btn rounded-md px-2.5 py-1 text-[11px] font-semibold ' + (x.dataset.ruleFilter === state.ruleFilter ? 'bg-zinc-900 text-white' : 'text-zinc-600'));
+        renderRules();
+      }));
+      document.getElementById('report-phish-btn').addEventListener('click', async () => {
+        if (!state.currentResult) return;
+        await fetch('/api/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: state.currentResult.raw, notes: 'Reported from scanner UI' }) });
+        showToast('URL submitted to phishing report queue');
+      });
+      document.getElementById('copy-report-btn').addEventListener('click', () => {
+        if (!state.currentResult) return;
+        navigator.clipboard?.writeText(`HookSight Report: ${state.currentResult.raw} | Score: ${state.currentResult.score}/100 (${state.currentResult.verdict})`);
+        showToast('Report copied');
+      });
+      document.getElementById('clear-history-btn').addEventListener('click', async () => {
+        await fetch('/api/history', { method: 'DELETE' });
+        loadHistory();
+        showToast('Database history cleared');
+      });
+      document.getElementById('bulk-load-sample-btn').addEventListener('click', () => { document.getElementById('bulk-textarea').value = SAMPLE_BULK; runBulk(); });
+      document.getElementById('bulk-scan-btn').addEventListener('click', runBulk);
+      document.getElementById('bulk-export-btn').addEventListener('click', () => {
+        const csv = ['URL,Host,Score,Verdict', ...state.bulkResults.map(r => `"${r.raw}","${r.hostParts.registrable}",${r.score},${r.verdict}`)].join('\n');
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'hooksight_report.csv'; a.click();
+      });
+      document.getElementById('quiz-btn-safe').addEventListener('click', () => answerQuiz(false));
+      document.getElementById('quiz-btn-phish').addEventListener('click', () => answerQuiz(true));
+      document.getElementById('quiz-next-btn').addEventListener('click', () => { state.quizIndex++; renderQuiz(); });
+      const resetQuiz = () => { state.quizIndex = 0; state.quizScore = 0; state.quizStreak = 0; state.quizBestStreak = 0; renderQuiz(); };
+      document.getElementById('quiz-restart-btn').addEventListener('click', resetQuiz);
+      document.getElementById('quiz-play-again-btn').addEventListener('click', resetQuiz);
+      document.querySelectorAll('.guide-part-btn').forEach(b => b.addEventListener('click', () => {
+        document.querySelectorAll('.guide-part-btn').forEach(x => x.classList.toggle('active', x === b));
+        document.getElementById('guide-part-detail').textContent = GUIDE_PARTS[b.dataset.part];
+      }));
+      document.getElementById('guide-part-detail').textContent = GUIDE_PARTS.protocol;
+
+      renderQuiz();
+      loadHistory();
+      document.getElementById('bulk-textarea').value = SAMPLE_BULK;
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>

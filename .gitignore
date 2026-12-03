@@ -1,0 +1,19 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment & local secrets
+.env
+
+# SQLite databases & local Docker data
+*.db
+*.sqlite
+*.sqlite3
+data/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
